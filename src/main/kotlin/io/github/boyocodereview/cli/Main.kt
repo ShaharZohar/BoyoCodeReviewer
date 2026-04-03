@@ -73,4 +73,10 @@ private fun registerBuiltInRules() {
     RuleRegistry.register(HardcodedSecretsRule())
     RuleRegistry.register(TodoRule())
     RuleRegistry.register(EmptyBlockRule())
+    // Security module
+    RuleRegistry.register(InsecureCryptoRule())
+    RuleRegistry.register(InsecureNetworkRule())
+    RuleRegistry.register(SqlInjectionRule())
+    RuleRegistry.register(InsecureRandomRule())
+    RuleRegistry.register(AndroidPermissionsRule())
 }

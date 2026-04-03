@@ -1,6 +1,7 @@
 package io.github.boyocodereview.cli.commands
 
 import io.github.boyocodereview.cli.output.ConsoleOutput
+import io.github.boyocodereview.core.config.AiConfig
 import io.github.boyocodereview.core.config.ConfigLoader
 import io.github.boyocodereview.core.config.ReviewConfig
 import io.github.boyocodereview.core.engine.ReviewEngine
@@ -67,6 +68,24 @@ class ReviewCommand : Callable<Int> {
     )
     var noColor: Boolean = false
 
+    @Option(
+        names = ["--ai-provider"],
+        description = ["AI provider for enhanced review: claude, openai, gemini, none"]
+    )
+    var aiProvider: String? = null
+
+    @Option(
+        names = ["--ai-api-key"],
+        description = ["API key for the AI provider (or set CLAUDE_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY)"]
+    )
+    var aiApiKey: String? = null
+
+    @Option(
+        names = ["--ai-model"],
+        description = ["AI model to use (defaults: claude-sonnet-4-6, gpt-4o, gemini-1.5-pro)"]
+    )
+    var aiModel: String? = null
+
     override fun call(): Int {
         ConsoleOutput.setColorsEnabled(!noColor)
 
@@ -110,8 +129,11 @@ class ReviewCommand : Callable<Int> {
         }
         ConsoleOutput.printHeader(projectDir.absolutePath, configPath, enabledRules)
 
+        // Build AI config from CLI overrides (takes priority over file config)
+        val aiConfig = buildAiConfig(effectiveConfig)
+
         // Run review
-        val engine = ReviewEngine(effectiveConfig, verbose)
+        val engine = ReviewEngine(effectiveConfig, verbose, aiConfig)
         val result = if (rules != null) {
             engine.reviewWithRules(projectDir, rules!!)
         } else {
@@ -144,6 +166,20 @@ class ReviewCommand : Callable<Int> {
         // For now, we don't mutate config - just use command line overrides
         // Coverage threshold override would require more complex config manipulation
         return config
+    }
+
+    private fun buildAiConfig(config: ReviewConfig): AiConfig? {
+        // If no AI flags provided, use config file settings as-is
+        if (aiProvider == null && aiApiKey == null && aiModel == null) return null
+
+        val base = config.ai
+        return AiConfig(
+            provider = aiProvider ?: base.provider,
+            apiKey = aiApiKey ?: base.apiKey,
+            model = aiModel ?: base.model,
+            enabled = base.enabled,
+            maxFilesPerRequest = base.maxFilesPerRequest
+        )
     }
 
     private fun printJsonResult(result: io.github.boyocodereview.core.models.ReviewResult) {
