@@ -249,9 +249,3 @@ Creates `build/dist/` with:
 ## License
 
 MIT License
-
-## Author
-
-**Shahar Zohar** - Senior Full Stack Developer
-- GitHub: [@ShaharZohar](https://github.com/ShaharZohar)
-- LinkedIn: [shahar-zohar-b8096649](https://linkedin.com/in/shahar-zohar-b8096649)
