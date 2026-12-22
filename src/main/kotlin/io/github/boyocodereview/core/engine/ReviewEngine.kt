@@ -1,5 +1,7 @@
 package io.github.boyocodereview.core.engine
 
+import io.github.boyocodereview.core.ai.AiProviderFactory
+import io.github.boyocodereview.core.config.AiConfig
 import io.github.boyocodereview.core.config.ReviewConfig
 import io.github.boyocodereview.core.models.*
 import io.github.boyocodereview.core.rules.*
@@ -10,8 +12,10 @@ import java.io.File
  */
 class ReviewEngine(
     private val config: ReviewConfig,
-    private val verbose: Boolean = false
+    private val verbose: Boolean = false,
+    private val aiConfigOverride: AiConfig? = null
 ) {
+    private val effectiveAiConfig: AiConfig get() = aiConfigOverride ?: config.ai
     /**
      * Run code review on the given project path.
      */
@@ -64,6 +68,10 @@ class ReviewEngine(
                 System.err.println("    Error in rule ${rule.id}: ${e.message}")
             }
         }
+
+        // Run AI analysis if configured
+        val aiViolations = runAiAnalysis(sourceFiles, projectPath.absolutePath)
+        allViolations.addAll(aiViolations)
 
         val duration = System.currentTimeMillis() - startTime
 
@@ -131,5 +139,30 @@ class ReviewEngine(
             ),
             duration = duration
         )
+    }
+
+    private fun runAiAnalysis(sourceFiles: List<io.github.boyocodereview.core.models.SourceFile>, projectPath: String): List<io.github.boyocodereview.core.models.RuleViolation> {
+        val aiConfig = effectiveAiConfig
+        if (!aiConfig.isEnabled()) return emptyList()
+
+        val provider = AiProviderFactory.create(aiConfig) ?: return emptyList()
+
+        if (verbose) {
+            println("  Running AI analysis with ${aiConfig.provider} (${aiConfig.resolvedModel()})")
+        }
+
+        val filesToAnalyze = sourceFiles
+            .filter { it.language in listOf(io.github.boyocodereview.core.models.SourceFile.Language.KOTLIN, io.github.boyocodereview.core.models.SourceFile.Language.JAVA) }
+            .take(aiConfig.maxFilesPerRequest)
+
+        if (filesToAnalyze.isEmpty()) return emptyList()
+
+        val violations = provider.analyze(filesToAnalyze, projectPath)
+
+        if (verbose && violations.isNotEmpty()) {
+            println("      AI found ${violations.size} issue(s)")
+        }
+
+        return violations
     }
 }

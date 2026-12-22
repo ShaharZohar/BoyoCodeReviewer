@@ -12,6 +12,7 @@ data class ReviewConfig(
     val version: Int = 1,
     val failOn: String = "error",
     val output: OutputConfig = OutputConfig(),
+    val ai: AiConfig = AiConfig(),
     val rules: Map<String, RuleConfigYaml> = emptyMap()
 ) {
     fun getFailOnSeverity(): Severity = Severity.fromString(failOn)
@@ -36,6 +37,51 @@ data class OutputConfig(
     val colors: Boolean = true,
     val verbose: Boolean = false
 )
+
+/**
+ * Configuration for AI-powered code review.
+ *
+ * Supported providers: claude, openai, gemini, none
+ * API keys can also be set via environment variables:
+ *   CLAUDE_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY
+ *
+ * Example YAML:
+ *   ai:
+ *     provider: claude
+ *     model: claude-sonnet-4-6
+ *     enabled: true
+ *     maxFilesPerRequest: 5
+ */
+@Serializable
+data class AiConfig(
+    val provider: String = "none",
+    val apiKey: String = "",
+    val model: String = "",
+    val enabled: Boolean = true,
+    val maxFilesPerRequest: Int = 5
+) {
+    fun isEnabled(): Boolean = enabled && provider.lowercase() != "none"
+
+    fun resolvedApiKey(): String {
+        if (apiKey.isNotBlank()) return apiKey
+        return when (provider.lowercase()) {
+            "claude" -> System.getenv("CLAUDE_API_KEY") ?: ""
+            "openai" -> System.getenv("OPENAI_API_KEY") ?: ""
+            "gemini" -> System.getenv("GEMINI_API_KEY") ?: ""
+            else -> ""
+        }
+    }
+
+    fun resolvedModel(): String {
+        if (model.isNotBlank()) return model
+        return when (provider.lowercase()) {
+            "claude" -> "claude-sonnet-4-6"
+            "openai" -> "gpt-4o"
+            "gemini" -> "gemini-1.5-pro"
+            else -> ""
+        }
+    }
+}
 
 @Serializable
 data class RuleConfigYaml(
